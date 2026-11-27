@@ -46,12 +46,12 @@ The 32 bit application is fully compatible with DOSBOX Staging.
 #### 🧪 QEMU (32-bit and 64-bit)
 The 32 bit application can be executed by the following QEMU emulator; I tested with MS-DOS 7.1.
 ```bash
-qemu-system-i386.exe -m 64 -cpu pentium -audiodev dsound,id=snd0 -device ich9-intel-hda -device hda-duplex,audiodev=snd0 -rtc base=localtime -boot c -drive file=C:\QDOS\DOS.qcow2,format=qcow2
+qemu-system-i386.exe -m 64 -cpu pentium -audiodev sdl,id=snd0 -device sb16,audiodev=snd0 -device adlib,audiodev=snd0 -rtc base=localtime -boot c -drive file=C:\QDOS\DOS.qcow2,format=qcow2
 ```
 
 The 64 bit application can be executed by the following QEMU emulator; I tested with MS-DOS 7.1. The Intel Core 2 Duo processor supports SSE and XMM registers but not AVX and YMM registers; you may try more advanced CPUs or use hardware accelerated virtualization (WHPX).
 ```bash
-qemu-system-x86_64.exe -cpu core2duo -smp 2,cores=2 -audiodev dsound,id=snd0 -device ich9-intel-hda -device hda-duplex,audiodev=snd0 -rtc base=localtime -boot c -drive file=C:\QDOS\DOS.qcow2,format=qcow2
+qemu-system-x86_64.exe -cpu core2duo -smp 2,cores=2 -audiodev sdl,id=snd0 -device sb16,audiodev=snd0 -device adlib,audiodev=snd0 -rtc base=localtime -boot c -drive file=C:\QDOS\DOS.qcow2,format=qcow2
 ```
 
 ### 📜 Instructions
