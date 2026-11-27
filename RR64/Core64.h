@@ -151,6 +151,7 @@ namespace RamRunner::Processor64
 		void DrawSpriteSSE(uint64_t Destination, uint64_t Sprite, uint64_t TransparentMask);
 		void DrawSpriteAVX(uint64_t Destination, uint64_t Sprite, uint64_t TransparentMask);
 		void DrawTileX64(uint64_t Destination, uint64_t Source);
+		void EnableLFBWriteCombining(uint64_t LfbPhysicalAddress, uint64_t LfbSize);
 		void WaitVerticalRetraceX64();
 	}
 }

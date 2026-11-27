@@ -432,6 +432,7 @@ namespace RamRunner::Processor64
 		SpriteSet = WorkArea->SpriteSet;
 		TransparentMaskSet = WorkArea->TransparentMaskSet;
 		TileSet = WorkArea->TileSet;
+		EnableLFBWriteCombining(VideoMemoryPointer, 1024 * 768 * 4);
 		ClearFrameBufferX64(VideoMemoryPointer);
 		ClearFrameBufferX64(FrameBufferPointer);
 
