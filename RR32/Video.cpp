@@ -264,20 +264,23 @@ namespace RamRunner::Video
 
     void DrawFullScreen(const char* ScreenName)
     {
-        LoadGraphic(ScreenName, FrameBuffer);
+		uint32_t Size;
+        LoadGraphic(ScreenName, FrameBuffer, &Size, sizeof(TFullScreen));
     }
 
 	void DrawHelpScreen(const char* ScreenName)
 	{
-		LoadGraphic(ScreenName, FrameBuffer + 96 * 4096);
+		uint32_t Size;
+		LoadGraphic(ScreenName, FrameBuffer + 96 * 4096, &Size, sizeof(THelpScreen));
 	}
 
 	void DrawTextScreen(const char* ScreenName)
 	{
 		uint32_t Destination;
 		uint32_t Source;
+		uint32_t Size;
 
-		LoadGraphic(ScreenName, GraphicBuffer);
+		LoadGraphic(ScreenName, GraphicBuffer, &Size, sizeof(THelpScreen));
 		Source = GraphicBuffer;
 		Destination = FrameBuffer + 212 * 4096 + 330 * 4;
 		for (int i = 0; i < 306; i++)
@@ -531,7 +534,7 @@ namespace RamRunner::Video
 		return true;
 	}
 
-	bool ReadArchive(const char* FileName, uint32_t Destination, uint32_t* FileSize)
+	bool ReadArchive(const char* FileName, uint32_t Destination, uint32_t* FileSize, uint32_t MaxSize)
 	{
 		int32_t FileEntryIndex;
 		uint16_t BytesReading;
@@ -542,11 +545,14 @@ namespace RamRunner::Video
 		if (FileEntryIndex < 0)
 			return false;
 
+		*FileSize = FileEntries[FileEntryIndex].Size;
+		if (*FileSize > MaxSize)
+			return false;
 		if (!Processor::DosFileSeek(ArchiveFileHandle, FileEntries[FileEntryIndex].Offset))
 		{
 			return false;
 		}
-		*FileSize = FileEntries[FileEntryIndex].Size;
+
 		BytesRemaining = FileEntries[FileEntryIndex].Size;
 		Dest = reinterpret_cast<uint8_t*>((void*)Destination);
 		while (BytesRemaining > 0)
@@ -570,10 +576,9 @@ namespace RamRunner::Video
 		Processor::DosFileClose(ArchiveFileHandle);
 	}
 
-	bool LoadGraphic(const char* FileName, uint32_t Destination)
+	bool LoadGraphic(const char* FileName, uint32_t Destination, uint32_t* Size, uint32_t MaxSize)
 	{
-		uint32_t Size;
-		return ReadArchive(FileName, Destination, &Size);
+		return ReadArchive(FileName, Destination, Size, MaxSize);
 	}
 
 	bool LoadAsset(const char* FileName, uint32_t* Destination)
@@ -582,7 +587,7 @@ namespace RamRunner::Video
 		uint32_t Size;
 
 		Dest = *Destination;
-		if (ReadArchive(FileName, Dest, &Size))
+		if (ReadArchive(FileName, Dest, &Size, sizeof(TSprite)))
 		{
 			Dest += Size;
 			*Destination = Dest;
@@ -595,63 +600,79 @@ namespace RamRunner::Video
 		}
 	}
 
-	bool LoadAssetList(const char* ListName, uint32_t* Destination)
+	bool LoadAssetList(const char* ListName, uint32_t* Destination, uint32_t MaxAssets, uint32_t MaxAssetBytes, uint32_t* LoadedCount)
 	{
-		char Buffer[2024];
-		char LumpName[24];
+		constexpr uint32_t MaxLumpLength = 2048;
 		uint32_t LumpSize;
-		uint32_t LumpNameLength;
+		char Buffer[MaxLumpLength];
+		char LumpName[24];
+		uint32_t LumpNameLength = 0;
+		uint32_t Count = 0;
+		uint32_t UsedBytes = 0;
 
-		if (!ReadArchive(ListName, (uint32_t)&Buffer, &LumpSize))
+		if (!ListName || !Destination || MaxAssets == 0)
 			return false;
 
-		LumpNameLength = 0;
+		if (!ReadArchive(ListName, (uint32_t)&Buffer, &LumpSize, MaxLumpLength))
+			return false;
+
+		if (LumpSize > sizeof(Buffer))
+			LumpSize = sizeof(Buffer);
+
 		LumpName[0] = '\0';
+
+		auto FlushName = [&]() -> bool {
+			if (LumpNameLength == 0)
+				return true;
+
+			if (Count >= MaxAssets)
+				return false;
+
+			if (MaxAssetBytes > 0 && (UsedBytes + MaxAssetBytes) > MaxAssetBytes * MaxAssets)
+				return false;
+
+			LumpName[LumpNameLength] = '\0';
+			if (!LoadAsset(LumpName, Destination))
+				return false;
+
+			Count++;
+			UsedBytes += MaxAssetBytes;
+			LumpNameLength = 0;
+			LumpName[0] = '\0';
+			return true;
+			};
 
 		for (uint32_t i = 0; i < LumpSize; i++)
 		{
 			char CurrentChar = Buffer[i];
+
 			if (CurrentChar == '\n')
 			{
-				if (LumpNameLength > 0)
-				{
-					if (LumpNameLength < sizeof(LumpName))
-						LumpName[LumpNameLength] = '\0';
-					else
-						LumpName[sizeof(LumpName) - 1] = '\0';
-
-					if (!LoadAsset(LumpName, Destination))
-						return false;
-				}
-				LumpNameLength = 0;
-				LumpName[0] = '\0';
+				if (!FlushName())
+					return false;
 			}
-			else
+			else if (CurrentChar >= 32)
 			{
-				if (CurrentChar >= 32) // Ignora caratteri di controllo come \r (ASCII 13)
+				if (LumpNameLength < sizeof(LumpName) - 1)
 				{
-					if (LumpNameLength < sizeof(LumpName) - 1)
-					{
-						LumpName[LumpNameLength] = CurrentChar;
-						LumpNameLength++;
-					}
+					LumpName[LumpNameLength++] = CurrentChar;
 				}
+				// Se una riga supera 23 caratteri, tronca o scarta fino al '\n'
 			}
 		}
 
-		// Gestione dell'eventuale ultima riga senza newline finale
-		if (LumpNameLength > 0)
-		{
-			LumpName[LumpNameLength < sizeof(LumpName) ? LumpNameLength : sizeof(LumpName) - 1] = '\0';
-			if (!LoadAsset(LumpName, Destination))
-				return false;
-		}
+		if (!FlushName())
+			return false;
+
+		if (LoadedCount)
+			*LoadedCount = Count;
 
 		return true;
 	}
 
 	bool LoadAssets()
 	{
+		uint32_t LoadedCount;
 		uint32_t Destination;
 		uint32_t* Sprite;
 		uint32_t* TransparentMask;
@@ -664,19 +685,19 @@ namespace RamRunner::Video
 		Destination = AssetBuffer;
 		Console::DrawString(0, 4, "Character set...", Console::Red);
 		CharSet = Destination;
-		if (!LoadAssetList("CharSet", &Destination))
+		if ((!LoadAssetList("CharSet", &Destination, MaxChar, sizeof(CharSet), &LoadedCount)) || (LoadedCount != MaxChar))
 		{
 			return false;
 		}
 		Console::DrawString(0, 5, "Tile set...", Console::Green);
 		TileSet = Destination;
-		if (!LoadAssetList("TileSet", &Destination))
+		if ((!LoadAssetList("TileSet", &Destination, MaxTile, sizeof(TileSet), &LoadedCount)) || (LoadedCount != MaxTile))
 		{
 			return false;
 		}
 		Console::DrawString(0, 6, "Sprite set...", Console::Blue);
 		SpriteSet = Destination;
-		if (!LoadAssetList("SpriteSet", &Destination))
+		if ((!LoadAssetList("SpriteSet", &Destination, MaxSprite, sizeof(SpriteSet), &LoadedCount)) || (LoadedCount != MaxSprite))
 		{
 			return false;
 		}

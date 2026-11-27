@@ -74,9 +74,9 @@ namespace RamRunner::Video
 	void DrawLine(uint32_t X0, uint32_t Y0, uint32_t X1, uint32_t Y1, uint32_t Color);
 	void RenderFrame();
 	void DrawMenu();
+	bool LoadGraphic(const char* FileName, uint32_t Destination, uint32_t* Size, uint32_t MaxSize);
 	bool LoadAssets();
 	void UnloadAssets();
-	bool LoadGraphic(const char* FileName, uint32_t Destination);
 	void CacheMaze(const uint8_t* Maze, uint32_t SizeX, uint32_t SizeY);
 	void DrawMaze();
 	void DrawMenu();

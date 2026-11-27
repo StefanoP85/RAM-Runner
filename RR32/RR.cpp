@@ -1203,6 +1203,8 @@ namespace RamRunner
 			Actor.Speed = 0;
 			break;
 		}
+		if (Actor.Flags & cfMandatory)
+			RemainingPickups++;
 	}
 
 	void ActorPosition(TActor& Actor, uint32_t X, uint32_t Y)
@@ -1354,6 +1356,7 @@ namespace RamRunner
 		}
 
 		// Rimuove tutti gli attori precedenti
+		RemainingPickups = 0;
 		ActorDestroyAll();
 
 		// Crea i Player nel livello
@@ -1400,20 +1403,6 @@ namespace RamRunner
 		ActorCreateItem(0x19, LevelInfo[InspectingDevice].NumSmartCards);
 		ActorCreateItem(0x1A, LevelInfo[InspectingDevice].NumSSDs);
 		ActorCreateItem(0x1B, LevelInfo[InspectingDevice].NumPGPKeys);
-
-		// Conta gli oggetti daraccogliere obbligatoriamente
-		RemainingPickups = 0;
-		for (uint32_t i = 0; i < MaxActor; i++)
-		{
-			// Uso intezionale di operatore di assegnamento!
-			if (ActorClass = Actors[i].ActorClass)
-			{
-				if (ActorClasses[ActorClass].Flags & cfMandatory)
-				{
-					RemainingPickups++;
-				}
-			}
-		}
 	}
 
 	void ResetActors()
@@ -2945,7 +2934,7 @@ namespace RamRunner
 	{
 		Player.Flags |= cfDisturbed;
 		Player.DisturbedCount = 120;
-		//Audio::PlayScriptSfx();
+		Audio::PlayScriptSfx();
 		return;
 	}
 
@@ -2959,10 +2948,12 @@ namespace RamRunner
 			if (ActorClasses[Item.ActorClass].SpecialPlayerTouch)
 			{
 				ActorClasses[Item.ActorClass].SpecialPlayerTouch(Item);
-				Audio::PlayPowerSfx();
+				if (RemainingPickups)
+					Audio::PlayPowerSfx();
 			}
 			else
-				Audio::PlayWakaSfx();
+				if (RemainingPickups)
+					Audio::PlayWakaSfx();
 			ActorDestroy(Item);
 		}
 	}
