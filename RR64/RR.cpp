@@ -3301,8 +3301,8 @@ namespace RamRunner
 
 	bool Done()
 	{
-		Video::ExitGraphicMode();
 		Core32::StopAndUnloadCore1();
+		Video::ExitGraphicMode();
 		Timer::UninstallTimer();
 		Audio::FMReset();
 		Video::UnloadAssets();
@@ -3371,6 +3371,7 @@ namespace RamRunner
 	void Main()
 	{
 		uint16_t Selection;
+		bool HasCrashed;
 		bool NeedDrawMenu;
 		bool Running;
 		char Key;
@@ -3378,6 +3379,7 @@ namespace RamRunner
 		if (Init())
 		{
 			Selection = 0;
+			HasCrashed = false;
 			NeedDrawMenu = true;
 			Running = true;
 			do
@@ -3421,6 +3423,8 @@ namespace RamRunner
 						{
 						case 0:
 							PlayGame();
+							if (Core32::HasCrashed())
+								HasCrashed = true;
 							NeedDrawMenu = true;
 							break;
 						case 1:
@@ -3436,15 +3440,17 @@ namespace RamRunner
 				}
 				else
 					_mm_pause();
-				if (Core32::HasCrashed())
+				if (HasCrashed)
 				{
-					Video::ExitGraphicMode();
-					ShowError(0, "An unexpected crash has occured. Press any key...");
-					Console::DosEmptyReadKbd();
 					break;
 				}
 			} while (Running);
 			Done();
+			if (HasCrashed)
+			{
+				ShowError(0, "An unexpected crash has occured. Press any key...");
+				Console::DosEmptyReadKbd();
+			}
 		}
 	}
 
